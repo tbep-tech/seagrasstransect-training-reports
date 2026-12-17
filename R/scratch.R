@@ -1,12 +1,8 @@
 library(tidyverse)
-library(here)
+library(seagrade)
 
-source(here('R', 'funcs.R'))
-
-load(file = here('data/trndat.rda'))
-
-tmp <- calibrate_scr_fun(trndat)
+tmp <- anlz_calibrate(trndat)
 
 yr <- 2020
-tv <- truvar_fun(trndat, yr)
-tmp <- allgrpscr_fun(trndat, yr, tv, raw_diff = TRUE)
+tv <- anlz_truvar(trndat, yr)
+tmp <- anlz_allgrpscr(trndat, yr, tv, raw_diff = TRUE)

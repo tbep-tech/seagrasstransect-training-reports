@@ -1,58 +1,41 @@
-library(tbeptools)
+# Create the report cards, index page, and dashboard
+#
+# The training data, scoring functions, and report card template are in the
+# seagrade package, https://tbep-tech.github.io/seagrade. Each year, update the
+# data in seagrade with data-raw/trndat.R and data-raw/allyrscrs.R, install the
+# new version, then run this script.
+#
+# install.packages('seagrade', repos = c('https://tbep-tech.r-universe.dev', 'https://cloud.r-project.org'))
 
-source(here::here('R/funcs.R'))
+library(seagrade)
 
-# get training data, all years ----------------------------------------------------------------
+outdir <- here::here('docs')
 
-trndat <- read_transect(training = TRUE) |> 
-  dplyr::filter(!Species %in% 'No Cover') |> 
-  dplyr::filter(!anyNA(aveval), .by = c(yr, grp, Site, Species)) # aveval entries as NA will break report generation, this also removes blade length and short shoot density that have entries where abundance is NA for the species
+# create report cards -------------------------------------------------------------------------
 
-# zero out 2026 MCDNR blade length and short shoot at all transects except 2, 7, and 8
-trndat <- trndat |> 
-  dplyr::mutate(
-    aveval = dplyr::case_when(
-      yr == 2026 & MonitoringAgency == 'MCNRD' & !Site %in% c('2', '7', '8') & var %in% c('Blade Length', 'Short Shoot Density') ~ 0,
-      TRUE ~ aveval
-    ),
-    sdval = dplyr::case_when(
-      yr == 2026 & MonitoringAgency == 'MCNRD' & !Site %in% c('2', '7', '8') & var %in% c('Blade Length', 'Short Shoot Density') ~ 0,
-      TRUE ~ sdval
-    )
-  )
-
-save(trndat, file = here::here('data/trndat.rda'), compress = 'bzip2', version = 2)
-
-# create reports for the year -----------------------------------------------------------------
-
-data(trndat)
-
-# yrs <- 2025
+# yrs <- 2026
 yrs <- unique(trndat$yr)
 
-purrr::walk(yrs, ~ proc_grp(trndat, .x, quiet = F))
+purrr::walk(yrs, ~ render_report(trndat, .x, outdir = outdir))
 
-# trndattmp <- trndat |>
-#   dplyr::filter(yr == !!yrs) |>
-#   dplyr::filter(grp == 'A')
-# 
-# proc_grp(trndattmp, yrs, quiet = F)
-
-# get all group scores across years -----------------------------------------------------------
-
-data(trndat)
-
-allyrscrs <- allyrscr_fun(trndat)
-
-save(allyrscrs, file = here::here("app/data/allyrscrs.RData"))
+# one report card
+# render_report(trndat, 2026, outdir = outdir, grp = 'A')
 
 # create index --------------------------------------------------------------------------------
 
-data(trndat)
-
-writeindex_fun(trndat)
+render_index(trndat, outdir = outdir)
 
 # build dashboard -----------------------------------------------------------------------------
 
-shinylive::export('app', 'docs/app')
-httpuv::runStaticServer("docs/app") # test
+# the dashboard runs in the browser and cannot install seagrade, so the scores and
+# plot function are copied from the package
+save(allyrscrs, file = here::here('app/data/allyrscrs.RData'))
+
+# the plot function is added to a temporary copy of the app
+file.copy(here::here('app'), tempdir(), recursive = TRUE)
+appdir <- file.path(tempdir(), 'app')
+dir.create(file.path(appdir, 'R'), showWarnings = FALSE)
+dump(c('show_allyrscr', 'util_grdlev'), file = file.path(appdir, 'R/funcs.R'), envir = asNamespace('seagrade'))
+
+shinylive::export(appdir, here::here('docs/app'))
+httpuv::runStaticServer(here::here('docs/app')) # test

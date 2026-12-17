@@ -1,35 +1,29 @@
 # Calibration diagnostic plots
-# Compares score distributions before and after z-score calibration and shows
+# Compares score distributions before and after calibration and shows
 # the within-year spread (SD of group deviations) that drives the adjustment.
 
-library(tbeptools)
+library(seagrade)
 library(ggplot2)
 library(dplyr)
 library(tidyr)
 library(purrr)
 library(patchwork)
-library(here)
-
-source(here('R/funcs.R'))
-load(here('data/trndat.rda'))
 
 # ---- collect data -----------------------------------------------------------
 
-cal  <- calibrate_scr_fun(trndat)
+cal  <- anlz_calibrate(trndat)
 yrs  <- sort(unique(trndat$yr))
 
-# within-year SD of group avediffs per year x metric, with z-scores and floor
+# within-year SD of group avediffs per year x metric, with ratio to the baseline and floor
 cal_lkp <- tibble::tibble(
   metric  = c('Abundance', 'Blade Length', 'Short Shoot Density'),
   mean_sd = c(cal$mean_sd$Abundance, cal$mean_sd$`Blade Length`,
-              cal$mean_sd$`Short Shoot Density`),
-  sd_sd   = c(cal$sd_sd$Abundance,   cal$sd_sd$`Blade Length`,
-              cal$sd_sd$`Short Shoot Density`)
+              cal$mean_sd$`Short Shoot Density`)
 )
 
 yr_spreads <- purrr::map(yrs, function(yr){
-  truvar <- truvar_fun(trndat, yr)
-  allgrpscr_fun(trndat, yr, truvar, raw_diff = TRUE) |>
+  truvar <- anlz_truvar(trndat, yr)
+  anlz_allgrpscr(trndat, yr, truvar, raw_diff = TRUE) |>
     dplyr::summarise(dplyr::across(Abundance:`Short Shoot Density`,
                                    ~ sd(.x, na.rm = TRUE))) |>
     dplyr::mutate(yr = yr)
@@ -38,18 +32,18 @@ yr_spreads <- purrr::map(yrs, function(yr){
   tidyr::pivot_longer(-yr, names_to = 'metric', values_to = 'sd_avediff') |>
   dplyr::left_join(cal_lkp, by = 'metric') |>
   dplyr::mutate(
-    z_score   = (sd_avediff - mean_sd) / sd_sd,
-    floor_adj = as.integer(pmax(50, 50 - z_score * 10)),
+    ratio     = sd_avediff / mean_sd,
+    floor_adj = as.integer(pmax(50, 50 + (1 - ratio) * 50)),
     metric    = factor(metric, levels = c('Abundance', 'Blade Length', 'Short Shoot Density'))
   )
 
 # numeric scores before and after calibration, all groups all years
 scores_long <- purrr::map(yrs, function(yr){
-  truvar <- truvar_fun(trndat, yr)
+  truvar <- anlz_truvar(trndat, yr)
   dplyr::bind_rows(
-    allgrpscr_fun(trndat, yr, truvar, raw = TRUE) |>
+    anlz_allgrpscr(trndat, yr, truvar, raw = TRUE) |>
       dplyr::mutate(yr = yr, calibrated = 'Before'),
-    allgrpscr_fun(trndat, yr, truvar, raw = TRUE, cal = cal) |>
+    anlz_allgrpscr(trndat, yr, truvar, raw = TRUE, cal = cal) |>
       dplyr::mutate(yr = yr, calibrated = 'After')
   )
 }) |>
@@ -62,26 +56,26 @@ scores_long <- purrr::map(yrs, function(yr){
   )
 
 # ---- plot 1: within-year spread per year per metric -------------------------
-# bars coloured by z-score; dashed line = historical mean
-# label each bar with z-score and the resulting score floor
+# bars coloured by ratio; dashed line = baseline mean
+# label each bar with ratio and the resulting score floor
 
 p_spread <- ggplot(yr_spreads,
-                   aes(x = factor(yr), y = sd_avediff, fill = z_score)) +
+                   aes(x = factor(yr), y = sd_avediff, fill = ratio)) +
   geom_col(width = 0.7, colour = 'grey40', linewidth = 0.3) +
   geom_hline(aes(yintercept = mean_sd), linetype = 'dashed', linewidth = 0.6) +
-  geom_text(aes(label = sprintf('z=%.1f\nfloor=%d', z_score, floor_adj)),
+  geom_text(aes(label = sprintf('ratio=%.2f\nfloor=%d', ratio, floor_adj)),
             vjust = -0.25, size = 2.7, lineheight = 0.9) +
   scale_fill_gradient2(low = '#2166ac', mid = '#f7f7f7', high = '#d73027',
-                       midpoint = 0, name = 'Z-score') +
+                       midpoint = 1, name = 'Ratio') +
   scale_y_continuous(expand = expansion(mult = c(0, 0.25))) +
   facet_wrap(~ metric, scales = 'free_y', nrow = 1) +
   labs(
     x    = NULL,
     y    = 'Within-year SD of group deviations',
     title    = 'Within-year spread of group deviations',
-    subtitle = paste0('Dashed line = historical mean. Bar labels: z-score and calibrated score floor.',
-                      '\nBlue (negative z) = tighter than average → floor rises;',
-                      '  red (positive z) = looser → no adjustment.')
+    subtitle = paste0('Dashed line = baseline mean. Bar labels: ratio to the mean and calibrated score floor.',
+                      '\nBlue (ratio < 1) = tighter than average → floor rises;',
+                      '  red (ratio > 1) = looser → no adjustment.')
   ) +
   theme_bw(base_size = 10) +
   theme(legend.position = 'right',
@@ -107,8 +101,8 @@ p_scores <- scores_long |>
     x        = NULL,
     y        = 'Numeric score',
     title    = 'Scores before vs. after calibration by metric and year (each line = one group)',
-    subtitle = paste0('Lines shift upward in tight years (negative z); ',
-                      'no shift in loose years (z ≥ 0).')
+    subtitle = paste0('Lines shift upward in tight years (ratio < 1); ',
+                      'no shift in loose years (ratio ≥ 1).')
   ) +
   theme_bw(base_size = 10) +
   theme(legend.position = 'top',

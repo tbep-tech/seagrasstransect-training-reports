@@ -4,10 +4,10 @@ library(dplyr)
 library(plotly)
 library(munsell)
 
-# Source your functions (uncomment when using with your actual setup)
-source('R/funcs.R')
+# show_allyrscr() is from the seagrade package. R/build.R adds it to the R folder of
+# the exported app and Shiny loads it when the app starts.
 
-# Load your data (uncomment when using with your actual setup)
+# Scores for all groups and years, created by R/build.R
 data(allyrscrs)
 
 # Get unique groups
@@ -119,7 +119,7 @@ server <- function(input, output, session) {
   # Generate plot
   output$score_plot <- renderPlotly({
     req(input$group_select)
-    allyrscrplo_fun(allyrscrs, input$group_select)
+    show_allyrscr(allyrscrs, input$group_select)
   })
 }
 
