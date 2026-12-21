@@ -22,8 +22,8 @@ cal_lkp <- tibble::tibble(
 )
 
 yr_spreads <- purrr::map(yrs, function(yr){
-  truvar <- anlz_truvar(trndat, yr)
-  anlz_allgrpscr(trndat, yr, truvar, raw_diff = TRUE) |>
+  consvar <- anlz_consvar(trndat, yr)
+  anlz_allgrpscr(trndat, yr, consvar, raw_diff = TRUE) |>
     dplyr::summarise(dplyr::across(Abundance:`Short Shoot Density`,
                                    ~ sd(.x, na.rm = TRUE))) |>
     dplyr::mutate(yr = yr)
@@ -39,11 +39,11 @@ yr_spreads <- purrr::map(yrs, function(yr){
 
 # numeric scores before and after calibration, all groups all years
 scores_long <- purrr::map(yrs, function(yr){
-  truvar <- anlz_truvar(trndat, yr)
+  consvar <- anlz_consvar(trndat, yr)
   dplyr::bind_rows(
-    anlz_allgrpscr(trndat, yr, truvar, raw = TRUE) |>
+    anlz_allgrpscr(trndat, yr, consvar, raw = TRUE) |>
       dplyr::mutate(yr = yr, calibrated = 'Before'),
-    anlz_allgrpscr(trndat, yr, truvar, raw = TRUE, cal = cal) |>
+    anlz_allgrpscr(trndat, yr, consvar, raw = TRUE, cal = cal) |>
       dplyr::mutate(yr = yr, calibrated = 'After')
   )
 }) |>

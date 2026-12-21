@@ -10,8 +10,10 @@ library(munsell)
 # Scores for all groups and years, created by R/build.R
 data(allyrscrs)
 
-# Get unique groups
-grps <- sort(unique(allyrscrs$grp))
+# Get unique groups, sorted numerically (grp is the anonymized code from
+# seagrade::grpkey, e.g. "2", "10")
+grps <- unique(allyrscrs$grp)
+grps <- grps[order(as.numeric(grps))]
              
 # Define UI
 ui <- page_sidebar(

@@ -18,8 +18,8 @@ yrs <- unique(trndat$yr)
 
 purrr::walk(yrs, ~ render_report(trndat, .x, outdir = outdir))
 
-# one report card
-# render_report(trndat, 2026, outdir = outdir, grp = 'A')
+# one report card (grp is the anonymized code from seagrade::grpkey)
+# render_report(trndat, 2026, outdir = outdir, grp = '4')
 
 # create index --------------------------------------------------------------------------------
 
